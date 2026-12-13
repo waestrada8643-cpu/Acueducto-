@@ -7,10 +7,45 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { Platform } from 'react-native';
 
 const USUARIO_DEFINIDO = 'EMPOANDES2026';
 const CONTRASENA_DEFINIDA = 'empoandes2026##';
 const CLAVE_SESION = 'empoandes_sesion';
+
+async function leerUsuarioGuardado(): Promise<string | null> {
+  if (Platform.OS === 'web') {
+    if (typeof window === 'undefined') {
+      throw new Error('El almacenamiento del navegador no está disponible.');
+    }
+
+    return window.localStorage.getItem(CLAVE_SESION);
+  }
+
+  return SecureStore.getItemAsync(CLAVE_SESION);
+}
+
+async function guardarUsuario(usuario: string | null): Promise<void> {
+  if (Platform.OS === 'web') {
+    if (typeof window === 'undefined') {
+      throw new Error('El almacenamiento del navegador no está disponible.');
+    }
+
+    if (usuario === null) {
+      window.localStorage.removeItem(CLAVE_SESION);
+    } else {
+      window.localStorage.setItem(CLAVE_SESION, usuario);
+    }
+
+    return;
+  }
+
+  if (usuario === null) {
+    await SecureStore.deleteItemAsync(CLAVE_SESION);
+  } else {
+    await SecureStore.setItemAsync(CLAVE_SESION, usuario);
+  }
+}
 
 type DatosSesion = {
   usuario: string | null;
@@ -31,8 +66,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
 
     async function recuperarSesion() {
       try {
-        const usuarioGuardado =
-          await SecureStore.getItemAsync(CLAVE_SESION);
+        const usuarioGuardado = await leerUsuarioGuardado();
 
         if (activo && usuarioGuardado === USUARIO_DEFINIDO) {
           setUsuario(usuarioGuardado);
@@ -61,11 +95,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
 
     async function guardarSesion() {
       try {
-        if (usuario !== null) {
-          await SecureStore.setItemAsync(CLAVE_SESION, usuario);
-        } else {
-          await SecureStore.deleteItemAsync(CLAVE_SESION);
-        }
+        await guardarUsuario(usuario);
       } catch (error) {
         console.error('No se pudo guardar la sesión:', error);
       }
